@@ -1,5 +1,6 @@
 package mundia.amine.ebankservice.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -26,4 +27,8 @@ public class Operation {
     private String description;
     @Column(nullable = false)
     private Instant date;
+    // Passe a true quand Kafka a confirme la reception de l'evenement
+    @JsonIgnore
+    @Column(nullable = false)
+    private boolean published;
 }
