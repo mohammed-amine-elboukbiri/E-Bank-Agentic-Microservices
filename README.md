@@ -477,6 +477,43 @@ Exemple de corps pour enregistrer une opération :
 3. **Panne de Kafka** — Exécuter `docker compose stop kafka`, enregistrer une opération, puis
    `docker compose start kafka` : l'opération apparaît ensuite dans les statistiques.
 
+## 📸 Captures d'écran
+
+<p align="center">
+  <b>Tableau de bord en temps réel</b><br/>
+  <img width="100%" alt="Tableau de bord en temps réel" src="docs/images/tableau-de-bord.jpg" />
+</p>
+
+<table>
+  <tr>
+    <th width="50%">Opérations d'un compte</th>
+    <th width="50%">Débit refusé : solde insuffisant</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img width="100%" alt="Opérations d'un compte" src="docs/images/operations.jpg" />
+    </td>
+    <td align="center">
+      <img width="100%" alt="Débit refusé : solde insuffisant" src="docs/images/debit-refuse.jpg" />
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th width="50%">Liste des comptes</th>
+    <th width="50%">Services enregistrés dans Eureka</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img width="100%" alt="Liste des comptes" src="docs/images/comptes.jpg" />
+    </td>
+    <td align="center">
+      <img width="100%" alt="Services enregistrés dans Eureka" src="docs/images/eureka.jpg" />
+    </td>
+  </tr>
+</table>
+
 ## Données fictives
 
 Au premier démarrage, `ebank-service` crée 15 comptes avec des opérations du jour, d'il y a 30 jours et
