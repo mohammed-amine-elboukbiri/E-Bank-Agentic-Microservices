@@ -1,0 +1,72 @@
+<div class="container-fluid p-3">
+  <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
+    <h1 class="h3 me-auto mb-0">Tableau de bord des opérations</h1>
+    <div>
+      <label for="period" class="form-label">Période</label>
+      <select id="period" class="form-select" [ngModel]="period()" (ngModelChange)="period.set($event)">
+        <option value="DAY">Jour</option>
+        <option value="MONTH">Mois</option>
+      </select>
+    </div>
+    <div>
+      <label for="date" class="form-label">Date</label>
+      <input id="date" type="date" class="form-control" [ngModel]="date()" (ngModelChange)="date.set($event)">
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-warning" role="alert">{{errorMessage()}}</div>
+  }
+
+  @if (stats(); as rows) {
+    <p class="text-secondary">
+      {{date() | date: (period() === 'DAY' ? 'd MMMM y' : 'MMMM y')}}
+      · mis à jour à {{updatedAt() | date: 'HH:mm:ss'}}
+    </p>
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="card h-100"><div class="card-body">
+          <div class="text-secondary">Opérations</div>
+          <div class="fs-2" id="operation-count">{{operationCount()}}</div>
+        </div></div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100"><div class="card-body">
+          <div class="text-secondary">Total des débits</div>
+          <div class="fs-2 text-danger" id="total-debit">{{totalDebit() | number: '1.2-2'}}</div>
+        </div></div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100"><div class="card-body">
+          <div class="text-secondary">Total des crédits</div>
+          <div class="fs-2 text-success" id="total-credit">{{totalCredit() | number: '1.2-2'}}</div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+        <tr>
+          <th>Compte</th>
+          <th class="text-end">Opérations</th>
+          <th class="text-end">Débits</th>
+          <th class="text-end">Crédits</th>
+        </tr>
+        </thead>
+        <tbody>
+          @for (row of rows; track row.accountId) {
+            <tr>
+              <td><a [routerLink]="['/accounts', row.accountId, 'operations']">{{row.accountId}}</a></td>
+              <td class="text-end">{{row.operationCount}}</td>
+              <td class="text-end">{{row.totalDebit | number: '1.2-2'}}</td>
+              <td class="text-end">{{row.totalCredit | number: '1.2-2'}}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="text-secondary">Aucune opération sur cette période.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
