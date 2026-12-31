@@ -15,7 +15,7 @@ import java.util.Date;
 public class BankAccount {
     @Id
     private String id;
-    private Date CreatedAt;
+    private Date createdAt;
     @Column(precision = 19, scale = 2)
     private BigDecimal balance;
     private String type;
