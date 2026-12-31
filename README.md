@@ -131,6 +131,8 @@ Le projet est organisé en trois parties complémentaires :
 | Customer-Service | `8086` | Gestion des clients |
 | EBank-Service | `8087` | Gestion des comptes bancaires |
 | E-Bank Bot | `8088` | Assistant bancaire intelligent |
+| Analytics-Service | `8089` | Statistiques des opérations en temps réel |
+| Apache Kafka | `9092` | Transport des événements |
 
 ---
 
@@ -418,6 +420,73 @@ des données dans les templates.
 
 ---
 
+# 📊 Suite du projet — Opérations et analyse en temps réel avec Kafka
+
+**Responsable :** Mohammed Amine EL BOUKBIRI
+
+```mermaid
+flowchart LR
+    A[Angular] -->|REST| G[API Gateway]
+    G --> E[ebank-service]
+    G --> N[analytics-service]
+    E -->|topic ebank.operations| K[(Kafka)]
+    K -->|Kafka Streams| N
+```
+
+## Fonctionnement
+
+1. `ebank-service` enregistre l'opération et met à jour le solde. Un débit supérieur au solde est refusé.
+2. L'événement est ensuite publié dans le topic `ebank.operations`. Si Kafka est arrêté, l'opération reste
+   valide et son événement est publié dès que Kafka est de nouveau disponible.
+3. `analytics-service` calcule avec Kafka Streams le nombre d'opérations et les totaux des débits et des crédits,
+   par compte, par jour et par mois. Un événement reçu deux fois n'est compté qu'une fois.
+4. Le tableau de bord Angular interroge les statistiques toutes les 2 secondes.
+
+## API (via la Gateway, port `9999`)
+
+| Méthode | URL | Rôle |
+|---|---|---|
+| `GET` | `/EBANK-SERVICE/accounts/{id}/operations` | Opérations d'un compte |
+| `POST` | `/EBANK-SERVICE/accounts/{id}/operations` | Enregistrer une opération |
+| `GET` | `/ANALYTICS-SERVICE/stats?period=MONTH&date=2026-12-31` | Statistiques du mois (`DAY` pour le jour) |
+
+Exemple de corps pour enregistrer une opération :
+
+```json
+{ "type": "DEBIT", "amount": 150.50, "description": "Paiement par carte" }
+```
+
+Événement publié dans Kafka (la clé du message est `accountId`) :
+
+```json
+{
+  "operationId": 91,
+  "accountId": "d0bc1b33-ed03-471e-b2e3-39c18f5d576d",
+  "type": "CREDIT",
+  "amount": 42.50,
+  "balanceAfter": 7292.50,
+  "date": "2026-12-31T23:49:58.084459Z"
+}
+```
+
+## Scénarios à tester
+
+1. **Temps réel** — Ouvrir `http://localhost:4200/dashboard` dans un onglet. Dans un autre, ouvrir **Accounts**,
+   puis **Opérations**, et enregistrer un crédit. Le tableau de bord change sans être rechargé.
+2. **Débit refusé** — Saisir un débit supérieur au solde : un message s'affiche et le solde ne change pas.
+3. **Panne de Kafka** — Exécuter `docker compose stop kafka`, enregistrer une opération, puis
+   `docker compose start kafka` : l'opération apparaît ensuite dans les statistiques.
+
+## Données fictives
+
+Au premier démarrage, `ebank-service` crée 15 comptes avec des opérations du jour, d'il y a 30 jours et
+d'il y a 60 jours. Les données locales sont conservées dans le dossier `.ebank` du répertoire personnel.
+
+Pour repartir de zéro, arrêter les services, exécuter `docker compose down -v` (supprime les données de Kafka)
+et supprimer ce dossier `.ebank`. Il faut faire **les deux**, sinon les statistiques ne correspondent plus aux comptes.
+
+---
+
 # 🚀 Installation et démarrage
 
 ## Prérequis
@@ -426,6 +495,7 @@ Avant de lancer le projet, il est nécessaire de disposer de :
 
 - Java JDK 21.
 - Maven.
+- Docker (pour Apache Kafka).
 - Node.js compatible avec la version Angular du projet.
 - npm.
 - Un environnement de développement Java et Angular.
@@ -442,16 +512,23 @@ Avant de lancer le projet, il est nécessaire de disposer de :
 
 ## 1. Démarrer les microservices
 
-Respecter l'ordre de démarrage suivant :
+Démarrer d'abord Kafka avec Docker, depuis la racine du projet :
+
+```bash
+docker compose up -d --wait
+```
+
+Respecter ensuite l'ordre de démarrage suivant :
 
 | Ordre | Service | Port |
 |:---:|---|:---:|
 | 1 | Discovery Service | `8761` |
 | 2 | Customer-Service | `8086` |
 | 3 | EBank-Service | `8087` |
-| 4 | API Gateway | `9999` |
-| 5 | E-Bank Bot | `8088` |
-| 6 | Angular Frontend | `4200` |
+| 4 | Analytics-Service | `8089` |
+| 5 | API Gateway | `9999` |
+| 6 | E-Bank Bot | `8088` |
+| 7 | Angular Frontend | `4200` |
 
 
 ---
@@ -466,7 +543,6 @@ dans les prochaines versions du projet :
 - Sécurisation des API avec OAuth2 et JWT.
 - Gestion des rôles et des permissions.
 - Sécurisation des outils MCP.
-- Gestion des opérations et transactions bancaires.
 - Historique des conversations avec l'assistant IA.
 - Migration vers une base de données PostgreSQL.
 - Conteneurisation des microservices avec Docker.
