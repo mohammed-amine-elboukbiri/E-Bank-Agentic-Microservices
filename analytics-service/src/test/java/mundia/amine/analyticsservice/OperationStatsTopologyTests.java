@@ -78,8 +78,8 @@ class OperationStatsTopologyTests {
 
     @Test
     void theDayFollowsTheMoroccanTimeZone() {
-        send(1, "A", "CREDIT", "100", "2026-11-30T23:30:00Z");
+        send(1, "A", "CREDIT", "100", "2026-07-10T23:30:00Z");
 
-        assertThat(store.get("DAY|2026-12-01|A").operationCount()).isEqualTo(1);
+        assertThat(store.get("DAY|2026-07-11|A").operationCount()).isEqualTo(1);
     }
 }
