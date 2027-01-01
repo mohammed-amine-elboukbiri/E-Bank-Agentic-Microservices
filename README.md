@@ -1,4 +1,4 @@
-# E-Bank — Partie 1 : Opérations bancaires et analyse en temps réel avec Kafka
+# E-Bank — Architecture microservices agentique
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1.2-6DB33F?logo=springboot&logoColor=white)
@@ -6,6 +6,26 @@
 ![Kafka Streams](https://img.shields.io/badge/Kafka_Streams-4.2.2-231F20?logo=apachekafka&logoColor=white)
 ![Angular](https://img.shields.io/badge/Angular-22.3-DD0031?logo=angular&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+
+Projet de groupe du module Architecture JEE et Java avancé, encadré par Mohamed YOUSSFI.
+
+E-Bank est une application bancaire en microservices : comptes et opérations, analyse en temps réel avec Kafka,
+demandes de crédit depuis Angular ou Telegram, et chatbot relié aux services par MCP.
+
+## Équipe et répartition
+
+| Partie | Réalisée par | Contenu | État |
+|:---:|---|---|---|
+| [1](#partie-1) | Mohammed Amine EL BOUKBIRI | Opérations de débit et de crédit, Kafka, service d'analyse et son tableau de bord | Terminée |
+| [2](#partie-2) | Oussama BOUSTANE | Service de crédit, outils MCP, écrans client et conseiller, tableau de bord des demandes | Terminée |
+| 3 | Abdelmoghit EL AZZOUZI | Dépôt et suivi via Telegram, relevés mensuels avec Spring Batch | À venir |
+| 4 | Marouane MOUAOUIYA | Keycloak, sécurité des services, Config Service, `docker-compose` complet, schéma d'architecture | À venir |
+
+---
+
+<a id="partie-1"></a>
+
+# E-Bank — Partie 1 : Opérations bancaires et analyse en temps réel avec Kafka
 
 **Réalisé par :** Mohammed Amine EL BOUKBIRI
 
@@ -190,6 +210,8 @@ supprimer ce dossier `.ebank`. Il faut faire **les deux**, sinon les statistique
 ```
 
 ---
+
+<a id="partie-2"></a>
 
 # E-Bank — Partie 2 : Demandes de crédit, outils MCP et tableau de bord conseiller
 
