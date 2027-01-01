@@ -26,4 +26,9 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 e.getBindingResult().getAllErrors().getFirst().getDefaultMessage());
     }
+
+    @ExceptionHandler
+    public ProblemDetail handle(IllegalArgumentException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
 }
