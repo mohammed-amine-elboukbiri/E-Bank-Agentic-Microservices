@@ -188,3 +188,158 @@ supprimer ce dossier `.ebank`. Il faut faire **les deux**, sinon les statistique
 (cd analytics-service && mvn test)
 (cd angular-front && npm test -- --watch=false)
 ```
+
+---
+
+# 💳 E-Bank — Partie 2 : Demandes de crédit, outils MCP et tableau de bord conseiller
+
+**Réalisé par :** Oussama BOUSTANE
+
+**Branche :** `Oussama_Branch`
+
+## 📌 Présentation
+
+Le nouveau microservice `credit-service` gère les demandes de crédit dans sa propre base H2. Un client dépose sa
+demande depuis Angular ou depuis le chatbot Telegram, et un conseiller l'accepte ou la refuse en donnant un motif.
+Les deux canaux utilisent les mêmes règles de validation et alimentent les mêmes indicateurs.
+
+## 🎯 Travail réalisé
+
+- [x] Microservice de crédit avec sa propre base de données, accessible par la Gateway.
+- [x] Dépôt depuis Angular en deux étapes : saisie, puis confirmation et affichage de la référence.
+- [x] Décision du conseiller avec motif obligatoire ; une demande traitée ne peut plus être modifiée.
+- [x] Outils MCP pour associer un compte Telegram, déposer une demande et suivre ses demandes.
+- [x] Droits vérifiés côté serveur : un client ne voit que ses propres demandes.
+- [x] Tableau de bord : demandes en attente, acceptées et refusées, délai moyen de décision, filtre sur la période de dépôt.
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    A[Application Angular] -->|REST| G[API Gateway]
+    G --> C[credit-service]
+    T[Client Telegram] --> B[ebank-bot]
+    B -->|MCP| C
+    C --> D[(Base H2 crédit)]
+    C -->|nom du client| S[customer-service]
+```
+
+`credit-service` utilise le port `8090`.
+
+## 🔌 API
+
+Les API sont accessibles via la Gateway : `http://localhost:9999/CREDIT-SERVICE`.
+
+| Méthode | URL | Rôle requis | Action |
+|---|---|---|---|
+| `POST` | `/credit-requests` | Client | Déposer une demande |
+| `GET` | `/credit-requests` | Client ou conseiller | Ses demandes, ou toutes pour un conseiller |
+| `GET` | `/credit-requests/{reference}` | Client ou conseiller | Consulter une demande |
+| `POST` | `/credit-requests/{reference}/decision` | Conseiller | Accepter ou refuser avec un motif |
+| `GET` | `/credit-requests/stats?from=2026-12-01&to=2026-12-31` | Conseiller | Indicateurs du tableau de bord |
+| `GET` | `/telegram-link` | Client | État de l'association Telegram |
+| `POST` | `/telegram-link` | Client | Créer un code d'association (valable 10 minutes) |
+
+```json
+{ "amount": 50000, "durationMonths": 24 }
+```
+
+```json
+{ "accepted": false, "reason": "Mensualité trop élevée" }
+```
+
+Le montant va de 1 000 à 1 000 000 et la durée de 6 à 300 mois.
+
+| Code | Signification |
+|:---:|---|
+| `201` | Demande enregistrée |
+| `400` | Montant, durée ou motif invalide |
+| `401` | Utilisateur non identifié |
+| `403` | Demande d'un autre client, ou rôle insuffisant |
+| `404` | Référence inconnue |
+| `409` | Demande déjà traitée |
+
+## 🤖 Outils MCP
+
+| Outil | Rôle |
+|---|---|
+| `linkTelegramAccount` | Associe la conversation au client grâce au code affiché dans Angular |
+| `submitCreditRequest` | Avec `confirmed=false`, renvoie un récapitulatif sans rien enregistrer. Avec `confirmed=true`, enregistre la demande et renvoie sa référence |
+| `getMyCreditRequests` | Liste les demandes du client avec leur statut et le motif |
+
+L'identifiant de la conversation Telegram n'est pas un paramètre des outils : le modèle de langage pourrait
+l'inventer. Le code du bot doit le transmettre dans le contexte des outils, sous le nom `telegramChatId` :
+
+```java
+chatClient.prompt(prompt)
+        .toolContext(Map.of("telegramChatId", String.valueOf(chatId)))
+        .call().content();
+```
+
+Sans cet identifiant, les outils refusent l'appel.
+
+## 🔐 Identité provisoire, en attendant Keycloak
+
+L'utilisateur est choisi dans la barre de navigation (Client 1, 2, 3 ou Conseiller) et envoyé dans des en-têtes HTTP.
+**Ces en-têtes peuvent être falsifiés : ce n'est pas une sécurité.** Pour passer à Keycloak, il faut remplacer :
+
+- `HeaderCurrentUserProvider` dans `credit-service` : lire le rôle et le client dans le jeton JWT ;
+- `demo-user-interceptor.ts` et `session.ts` dans Angular : utiliser la session Keycloak ;
+- l'accès à `/mcp`, qui doit être réservé au bot.
+
+## 📸 Captures d'écran
+
+<table>
+  <tr>
+    <th width="50%">Confirmation avant le dépôt</th>
+    <th width="50%">Espace client après le dépôt</th>
+  </tr>
+  <tr>
+    <td><img width="100%" alt="Confirmation du dépôt" src="docs/images/credit-confirmation.jpg" /></td>
+    <td><img width="100%" alt="Espace client" src="docs/images/credit-espace-client.jpg" /></td>
+  </tr>
+  <tr>
+    <th>Code pour associer Telegram</th>
+    <th>Décision du conseiller</th>
+  </tr>
+  <tr>
+    <td><img width="100%" alt="Code Telegram" src="docs/images/credit-code-telegram.jpg" /></td>
+    <td><img width="100%" alt="Décision du conseiller" src="docs/images/credit-decision.jpg" /></td>
+  </tr>
+  <tr>
+    <th>Demandes des deux canaux</th>
+    <th>Tableau de bord filtré sur décembre</th>
+  </tr>
+  <tr>
+    <td><img width="100%" alt="Demandes des deux canaux" src="docs/images/credit-demandes.jpg" /></td>
+    <td><img width="100%" alt="Tableau de bord des demandes" src="docs/images/credit-tableau-de-bord.jpg" /></td>
+  </tr>
+</table>
+
+Sur ces captures, la demande du canal Telegram a été déposée en appelant directement l'outil MCP.
+
+## 🚀 Lancement
+
+Cette partie n'a pas besoin de Kafka. Démarrer dans cet ordre : `discovery-service`, `customer-service`,
+`credit-service`, `gateway-service`, puis Angular. `ebank-bot` doit démarrer après `credit-service`.
+
+- Espace client : `http://localhost:4200/credits`
+- Demandes à traiter : `http://localhost:4200/advisor/credits`
+- Tableau de bord : `http://localhost:4200/advisor/dashboard`
+
+Au premier démarrage, `credit-service` crée trois demandes fictives. Sa base est dans `~/.ebank/credit-db`.
+
+Si la Gateway répond `500` avec l'erreur `NXDOMAIN`, le nom de la machine n'est pas reconnu sur le réseau. Définir la
+variable d'environnement `EUREKA_INSTANCE_HOSTNAME=localhost` avant de démarrer les microservices.
+
+## 🧪 Scénarios à tester
+
+1. **Dépôt** — En tant que Client 1, saisir un montant et une durée, puis confirmer : la référence s'affiche.
+2. **Décision** — En tant que Conseiller, traiter la demande : le statut et le motif apparaissent chez le client, et
+   le tableau de bord se met à jour.
+3. **Droits** — Avec l'identité du Client 2, demander la référence du Client 1 : l'API répond `403`.
+
+```bash
+(cd credit-service && mvn test)
+(cd angular-front && npm test -- --watch=false)
+```
