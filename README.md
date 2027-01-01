@@ -1,4 +1,4 @@
-# 📊 E-Bank — Partie 1 : Opérations bancaires et analyse en temps réel avec Kafka
+# E-Bank — Partie 1 : Opérations bancaires et analyse en temps réel avec Kafka
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1.2-6DB33F?logo=springboot&logoColor=white)
@@ -13,7 +13,7 @@
 
 ---
 
-## 📌 Présentation
+## Présentation
 
 Cette partie ajoute les opérations de débit et de crédit au projet E-Bank, puis les analyse en temps réel.
 
@@ -21,7 +21,7 @@ Chaque opération enregistrée par `ebank-service` est publiée dans Apache Kafk
 `analytics-service` consomme ces événements avec Kafka Streams et calcule des statistiques par compte et par
 période. Un tableau de bord Angular les affiche et s'actualise automatiquement.
 
-## 🎯 Travail réalisé
+## Travail réalisé
 
 - [x] Opérations de débit et de crédit sur un compte.
 - [x] Refus d'un débit supérieur au solde.
@@ -33,7 +33,7 @@ période. Un tableau de bord Angular les affiche et s'actualise automatiquement.
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -55,7 +55,7 @@ flowchart LR
 | Analytics-Service | `8089` | Calcule les statistiques |
 | Apache Kafka | `9092` | Transporte les événements |
 
-## ⚙️ Fonctionnement
+## Fonctionnement
 
 1. **Enregistrement** — `ebank-service` enregistre l'opération et met à jour le solde dans la même transaction.
    Le compte est verrouillé pendant ce temps : deux opérations simultanées ne faussent pas le solde.
@@ -80,7 +80,7 @@ Exemple d'événement publié (la clé du message est `accountId`) :
 
 ---
 
-## 🔌 API
+## API
 
 Les API sont accessibles via la Gateway : `http://localhost:9999`.
 
@@ -107,7 +107,7 @@ Exemple de corps pour enregistrer une opération :
 
 ---
 
-## 📸 Captures d'écran
+## Captures d'écran
 
 <p align="center">
   <b>Tableau de bord en temps réel</b><br/>
@@ -135,7 +135,7 @@ Exemple de corps pour enregistrer une opération :
 
 ---
 
-## 🚀 Lancement
+## Lancement
 
 **Prérequis :** Java 21, Maven, Node.js avec npm, et Docker.
 
@@ -173,7 +173,7 @@ supprimer ce dossier `.ebank`. Il faut faire **les deux**, sinon les statistique
 
 ---
 
-## 🧪 Scénarios à tester
+## Scénarios à tester
 
 1. **Temps réel** — Ouvrir le tableau de bord dans un onglet. Dans un autre, ouvrir **Accounts**, puis
    **Opérations**, et enregistrer un crédit. Le tableau de bord change sans être rechargé.
@@ -191,19 +191,29 @@ supprimer ce dossier `.ebank`. Il faut faire **les deux**, sinon les statistique
 
 ---
 
-# 💳 E-Bank — Partie 2 : Demandes de crédit, outils MCP et tableau de bord conseiller
+# E-Bank — Partie 2 : Demandes de crédit, outils MCP et tableau de bord conseiller
 
 **Réalisé par :** Oussama BOUSTANE
 
 **Branche :** `Oussama_Branch`
 
-## 📌 Présentation
+## Présentation
 
 Le nouveau microservice `credit-service` gère les demandes de crédit dans sa propre base H2. Un client dépose sa
 demande depuis Angular ou depuis le chatbot Telegram, et un conseiller l'accepte ou la refuse en donnant un motif.
 Les deux canaux utilisent les mêmes règles de validation et alimentent les mêmes indicateurs.
 
-## 🎯 Travail réalisé
+### Correspondance avec l'énoncé
+
+| Exigence | Réalisation |
+|---|---|
+| 1.a — Microservice de demandes de crédit | `credit-service`, avec sa propre base H2 |
+| 1.b — Dépôt depuis Angular | Écran « Mes crédits » |
+| 1.b — Dépôt depuis Telegram via MCP | Outils MCP et code d'association ; la conversation avec le bot relève de la partie 3 |
+| 1.f — Tableau de bord conseiller | Écran « Suivi des demandes » |
+| 2 — Extension : suivi via Telegram | Outil MCP `getMyCreditRequests` |
+
+## Travail réalisé
 
 - [x] Microservice de crédit avec sa propre base de données, accessible par la Gateway.
 - [x] Dépôt depuis Angular en deux étapes : saisie, puis confirmation et affichage de la référence.
@@ -212,7 +222,7 @@ Les deux canaux utilisent les mêmes règles de validation et alimentent les mê
 - [x] Droits vérifiés côté serveur : un client ne voit que ses propres demandes.
 - [x] Tableau de bord : demandes en attente, acceptées et refusées, délai moyen de décision, filtre sur la période de dépôt.
 
-## 🏗️ Architecture
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -226,7 +236,36 @@ flowchart LR
 
 `credit-service` utilise le port `8090`.
 
-## 🔌 API
+### Les deux parcours de dépôt
+
+```mermaid
+sequenceDiagram
+    actor Client
+    participant Angular
+    participant Gateway as API Gateway
+    participant Bot as ebank-bot
+    participant Credit as credit-service
+
+    rect rgba(128, 128, 128, 0.1)
+    Note over Client,Credit: Parcours 1 - Angular
+    Client->>Angular: Saisit le montant et la durée, puis confirme
+    Angular->>Gateway: POST /credit-requests
+    Gateway->>Credit: Transmet la demande
+    Credit-->>Client: Référence et statut En attente
+    end
+
+    rect rgba(128, 128, 128, 0.1)
+    Note over Client,Credit: Parcours 2 - Telegram
+    Client->>Bot: Indique le montant et la durée
+    Bot->>Credit: MCP submitCreditRequest (confirmed=false)
+    Credit-->>Client: Récapitulatif, rien n'est enregistré
+    Client->>Bot: Confirme
+    Bot->>Credit: MCP submitCreditRequest (confirmed=true)
+    Credit-->>Client: Référence de la demande
+    end
+```
+
+## API
 
 Les API sont accessibles via la Gateway : `http://localhost:9999/CREDIT-SERVICE`.
 
@@ -259,7 +298,7 @@ Le montant va de 1 000 à 1 000 000 et la durée de 6 à 300 mois.
 | `404` | Référence inconnue |
 | `409` | Demande déjà traitée |
 
-## 🤖 Outils MCP
+## Outils MCP
 
 | Outil | Rôle |
 |---|---|
@@ -278,16 +317,24 @@ chatClient.prompt(prompt)
 
 Sans cet identifiant, les outils refusent l'appel.
 
-## 🔐 Identité provisoire, en attendant Keycloak
+## Comptes de démonstration et identité provisoire
 
-L'utilisateur est choisi dans la barre de navigation (Client 1, 2, 3 ou Conseiller) et envoyé dans des en-têtes HTTP.
+En attendant Keycloak, l'utilisateur est choisi dans la barre de navigation (Client 1, 2, 3 ou Conseiller) et envoyé dans des en-têtes HTTP.
+
+| Compte de démonstration | Rôle | Droits |
+|---|---|---|
+| Client 1 (Amine) | Client | Déposer une demande et consulter les siennes |
+| Client 2 (Adam) | Client | Déposer une demande et consulter les siennes |
+| Client 3 (Ilyass) | Client | Déposer une demande et consulter les siennes |
+| Conseiller | Conseiller | Consulter et traiter toutes les demandes, accéder au tableau de bord |
+
 **Ces en-têtes peuvent être falsifiés : ce n'est pas une sécurité.** Pour passer à Keycloak, il faut remplacer :
 
 - `HeaderCurrentUserProvider` dans `credit-service` : lire le rôle et le client dans le jeton JWT ;
 - `demo-user-interceptor.ts` et `session.ts` dans Angular : utiliser la session Keycloak ;
 - l'accès à `/mcp`, qui doit être réservé au bot.
 
-## 📸 Captures d'écran
+## Captures d'écran
 
 <table>
   <tr>
@@ -318,7 +365,7 @@ L'utilisateur est choisi dans la barre de navigation (Client 1, 2, 3 ou Conseill
 
 Sur ces captures, la demande du canal Telegram a été déposée en appelant directement l'outil MCP.
 
-## 🚀 Lancement
+## Lancement
 
 Cette partie n'a pas besoin de Kafka. Démarrer dans cet ordre : `discovery-service`, `customer-service`,
 `credit-service`, `gateway-service`, puis Angular. `ebank-bot` doit démarrer après `credit-service`.
@@ -332,7 +379,7 @@ Au premier démarrage, `credit-service` crée trois demandes fictives. Sa base e
 Si la Gateway répond `500` avec l'erreur `NXDOMAIN`, le nom de la machine n'est pas reconnu sur le réseau. Définir la
 variable d'environnement `EUREKA_INSTANCE_HOSTNAME=localhost` avant de démarrer les microservices.
 
-## 🧪 Scénarios à tester
+## Scénarios à tester
 
 1. **Dépôt** — En tant que Client 1, saisir un montant et une durée, puis confirmer : la référence s'affiche.
 2. **Décision** — En tant que Conseiller, traiter la demande : le statut et le motif apparaissent chez le client, et
