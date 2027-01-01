@@ -1,0 +1,49 @@
+<div class="container-fluid p-3">
+  <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
+    <h1 class="h3 me-auto mb-0">Tableau de bord des demandes</h1>
+    <div>
+      <label for="from" class="form-label">Déposées du</label>
+      <input id="from" type="date" class="form-control" [ngModel]="from()" (ngModelChange)="from.set($event ?? '')">
+    </div>
+    <div>
+      <label for="to" class="form-label">au</label>
+      <input id="to" type="date" class="form-control" [ngModel]="to()" (ngModelChange)="to.set($event ?? '')">
+    </div>
+    <button class="btn btn-outline-secondary" type="button" [disabled]="!from() && !to()" (click)="clear()">
+      Toutes les dates
+    </button>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-warning" role="alert">{{errorMessage()}}</div>
+  }
+
+  @if (stats(); as s) {
+    <div class="row g-3">
+      <div class="col-sm-6 col-lg-3">
+        <div class="card h-100"><div class="card-body">
+          <div class="text-secondary">En attente</div>
+          <div class="fs-2" id="pending">{{s.pending}}</div>
+        </div></div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="card h-100"><div class="card-body">
+          <div class="text-secondary">Acceptées</div>
+          <div class="fs-2 text-success" id="accepted">{{s.accepted}}</div>
+        </div></div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="card h-100"><div class="card-body">
+          <div class="text-secondary">Refusées</div>
+          <div class="fs-2 text-danger" id="rejected">{{s.rejected}}</div>
+        </div></div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="card h-100"><div class="card-body">
+          <div class="text-secondary">Délai moyen de décision</div>
+          <div class="fs-2" id="average-delay">{{averageDelay()}}</div>
+        </div></div>
+      </div>
+    </div>
+  }
+</div>
