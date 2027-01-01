@@ -6,6 +6,7 @@ import {Operations} from './operations/operations';
 import {Credits} from './credits/credits';
 import {AdvisorCredits} from './advisor-credits/advisor-credits';
 import {CreditDashboard} from './credit-dashboard/credit-dashboard';
+import {Statements} from './statements/statements';
 
 export const routes: Routes = [
   {path : "accounts", component : Accounts},
@@ -14,5 +15,6 @@ export const routes: Routes = [
   {path : "credits", component : Credits},
   {path : "advisor/credits", component : AdvisorCredits},
   {path : "advisor/dashboard", component : CreditDashboard},
+  {path : "statements", component : Statements},
   {path : "bot", component : BotUi}
 ];

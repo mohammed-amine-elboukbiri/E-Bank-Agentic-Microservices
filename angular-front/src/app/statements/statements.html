@@ -1,0 +1,165 @@
+<div class="container-fluid p-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">{{session.isAdvisor() ? 'Relevés mensuels' : 'Mes relevés'}}</h1>
+    @if (statements(); as rows) {
+      <span class="badge bg-secondary-subtle text-secondary-emphasis fs-6">
+        {{rows.length}} relevé{{rows.length > 1 ? 's' : ''}}
+      </span>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-warning" role="alert">{{error()}}</div>
+  }
+
+  @if (generationResult(); as result) {
+    <div class="alert alert-success" role="status" id="batch-result">
+      Lot Spring Batch <strong>{{result.status}}</strong> pour le mois <strong>{{result.month}}</strong> :
+      <strong>{{result.statementsCount}}</strong> relevé{{result.statementsCount > 1 ? 's' : ''}} disponible{{result.statementsCount > 1 ? 's' : ''}}.
+    </div>
+  }
+
+  <div class="row g-3 mb-4">
+    @if (session.isAdvisor()) {
+      <div class="col-lg-6">
+        <div class="card h-100 border-primary-subtle">
+          <div class="card-body">
+            <h2 class="h5 mb-3"><i class="bi bi-gear-wide-connected me-1"></i> Génération Spring Batch</h2>
+            <form class="row g-2 align-items-end" (ngSubmit)="generateStatements()">
+              <div class="col-sm-6">
+                <label for="generate-month" class="form-label">Mois à générer</label>
+                <input id="generate-month" name="generateMonth" type="month" required
+                       class="form-control" [(ngModel)]="generateMonth">
+              </div>
+              <div class="col-sm-6">
+                <button id="generate-btn" class="btn btn-primary w-100" type="submit" [disabled]="generating() || !generateMonth">
+                  {{generating() ? 'Génération...' : 'Générer les relevés du mois'}}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    }
+
+    <div [class]="session.isAdvisor() ? 'col-lg-6' : 'col-lg-12'">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h5 mb-3"><i class="bi bi-funnel me-1"></i> Filtrer par mois</h2>
+          <div class="row g-2 align-items-end">
+            <div class="col-sm-5">
+              <label for="filter-month" class="form-label">Mois (AAAA-MM)</label>
+              <input id="filter-month" name="filterMonth" type="month"
+                     class="form-control" [(ngModel)]="filterMonth" (ngModelChange)="reload()">
+            </div>
+            <div class="col-sm-4">
+              <button class="btn btn-outline-secondary" type="button" (click)="resetFilter()">Réinitialiser</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (loading() && !statements()) {
+    <div class="text-secondary py-3">Chargement des relevés...</div>
+  }
+
+  @if (statements(); as rows) {
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+        <tr>
+          <th>Mois</th>
+          <th>Compte</th>
+          @if (session.isAdvisor()) {
+            <th>Client</th>
+          }
+          <th class="text-center">Opérations</th>
+          <th class="text-end">Solde d'ouverture</th>
+          <th class="text-end">Total crédits</th>
+          <th class="text-end">Total débits</th>
+          <th class="text-end">Solde de clôture</th>
+          <th class="text-end">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+          @for (s of rows; track s.id) {
+            <tr>
+              <td><span class="badge bg-light text-dark border">{{s.statementMonth}}</span></td>
+              <td>
+                <div class="fw-semibold">{{s.accountType}}</div>
+                <small class="text-secondary font-monospace">{{s.accountId.slice(0, 8)}}…</small>
+              </td>
+              @if (session.isAdvisor()) {
+                <td>{{s.customerName}}</td>
+              }
+              <td class="text-center">{{s.operationCount}}</td>
+              <td class="text-end">{{s.openingBalance | number: '1.2-2'}}</td>
+              <td class="text-end text-success">+ {{s.totalCredits | number: '1.2-2'}}</td>
+              <td class="text-end text-danger">- {{s.totalDebits | number: '1.2-2'}}</td>
+              <td class="text-end fw-semibold">{{s.closingBalance | number: '1.2-2'}}</td>
+              <td class="text-end text-nowrap">
+                <button class="btn btn-sm btn-outline-secondary me-2" type="button" (click)="toggleDetails(s)">
+                  {{selectedStatement()?.id === s.id ? 'Masquer' : 'Détails'}}
+                </button>
+                <button class="btn btn-sm btn-outline-primary" type="button"
+                        [disabled]="downloadingId() === s.id" (click)="downloadPdf(s)">
+                  <i class="bi bi-file-earmark-pdf me-1"></i>
+                  {{downloadingId() === s.id ? '...' : 'Télécharger PDF'}}
+                </button>
+              </td>
+            </tr>
+
+            @if (selectedStatement()?.id === s.id && selectedStatement()?.lines; as lines) {
+              <tr class="table-light">
+                <td [attr.colspan]="session.isAdvisor() ? 9 : 8" class="p-3">
+                  <div class="fw-semibold mb-2">
+                    Détail du compte <span class="font-monospace">{{s.accountId}}</span> ({{s.statementMonth}})
+                  </div>
+                  <table class="table table-sm mb-0 bg-white border">
+                    <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Type</th>
+                      <th>Description</th>
+                      <th class="text-end">Montant</th>
+                      <th class="text-end">Solde après</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                      @for (line of lines; track line.operationId) {
+                        <tr>
+                          <td>{{line.operationDate | date: 'dd/MM/yyyy HH:mm'}}</td>
+                          <td>
+                            <span class="badge" [class]="line.type === 'CREDIT' ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis'">
+                              {{line.type === 'CREDIT' ? 'CRÉDIT' : 'DÉBIT'}}
+                            </span>
+                          </td>
+                          <td>{{line.description || '-'}}</td>
+                          <td class="text-end" [class]="line.type === 'CREDIT' ? 'text-success' : 'text-danger'">
+                            {{line.type === 'CREDIT' ? '+ ' : '- '}}{{line.amount | number: '1.2-2'}}
+                          </td>
+                          <td class="text-end">{{line.balanceAfter | number: '1.2-2'}}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+            }
+          } @empty {
+            <tr>
+              <td [attr.colspan]="session.isAdvisor() ? 9 : 8" class="text-secondary py-3">
+                Aucun relevé disponible pour ce filtre.
+                @if (session.isAdvisor()) {
+                  Utilisez le formulaire ci-dessus pour lancer la génération mensuelle.
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

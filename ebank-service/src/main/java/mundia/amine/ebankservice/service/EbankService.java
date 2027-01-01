@@ -30,6 +30,10 @@ public class EbankService {
         return bankAccountRepository.findAll();
     }
 
+    public List<BankAccount> getBankAccountsByCustomer(Long customerId) {
+        return bankAccountRepository.findByCustomerId(customerId);
+    }
+
     @McpTool(description = "Get a bank account by id")
     public BankAccount findBankAccountById(@McpToolParam(description = "the bank account id")String id) {
         BankAccount bankAccount = bankAccountRepository.findById(id).orElseThrow(() -> new AccountNotFoundException(id));

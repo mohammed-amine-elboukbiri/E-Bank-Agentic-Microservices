@@ -1,5 +1,6 @@
 package mundia.amine.ebankservice.service;
 
+import mundia.amine.ebankservice.dto.AccountMonthlyOperations;
 import mundia.amine.ebankservice.dto.OperationRequest;
 import mundia.amine.ebankservice.entities.BankAccount;
 import mundia.amine.ebankservice.entities.Operation;
@@ -13,7 +14,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class OperationService {
@@ -55,5 +63,36 @@ public class OperationService {
             throw new AccountNotFoundException(accountId);
         }
         return operationRepository.findByAccountIdOrderByDateDescIdDesc(accountId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AccountMonthlyOperations> getMonthlyOperations(YearMonth month) {
+        Instant from = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant to = month.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        List<Operation> operations = operationRepository
+                .findByDateGreaterThanEqualAndDateLessThanOrderByAccountIdAscDateAscIdAsc(from, to);
+        if (operations.isEmpty()) {
+            return List.of();
+        }
+        Map<String, List<Operation>> byAccount = operations.stream()
+                .collect(Collectors.groupingBy(Operation::getAccountId, LinkedHashMap::new, Collectors.toList()));
+        Map<String, BankAccount> accounts = bankAccountRepository.findAllById(byAccount.keySet()).stream()
+                .collect(Collectors.toMap(BankAccount::getId, Function.identity()));
+
+        List<AccountMonthlyOperations> result = new ArrayList<>();
+        for (Map.Entry<String, List<Operation>> entry : byAccount.entrySet()) {
+            BankAccount account = accounts.get(entry.getKey());
+            if (account == null) {
+                continue;
+            }
+            result.add(new AccountMonthlyOperations(
+                    account.getId(),
+                    account.getCustomerId(),
+                    account.getType(),
+                    account.getBalance(),
+                    entry.getValue()
+            ));
+        }
+        return result;
     }
 }

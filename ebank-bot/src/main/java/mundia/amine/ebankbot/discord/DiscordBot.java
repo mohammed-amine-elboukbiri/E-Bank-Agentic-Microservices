@@ -8,7 +8,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 
 @DiscordController
 public class DiscordBot {
-    private EbankAIAgent ebankAIAgent;
+    private final EbankAIAgent ebankAIAgent;
 
     public DiscordBot(EbankAIAgent ebankAIAgent) {
         this.ebankAIAgent = ebankAIAgent;
@@ -18,7 +18,8 @@ public class DiscordBot {
     private void perform(MessageReceivedEvent event) {
         if (event.getAuthor().isBot()) return;
         String query = event.getMessage().getContentRaw();
-        String response = ebankAIAgent.chat(new Prompt(query));
+        String conversationId = "discord-" + event.getChannel().getId();
+        String response = ebankAIAgent.chat(new Prompt(query), conversationId);
         event.getChannel().sendMessage(response).queue();
     }
 }
