@@ -27,6 +27,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class MonthlyOperationsTests {
 
+    /** Jeton de test d'un conseiller (partie 4 : toutes les API exigent un jeton Keycloak). */
+    private static final org.springframework.test.web.servlet.request.RequestPostProcessor ADVISOR =
+            org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                    .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CONSEILLER"));
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -67,7 +72,7 @@ class MonthlyOperationsTests {
 
     @Test
     void returnsOnlyAccountsWithOperationsInRequestedMonthOrderedChronologically() throws Exception {
-        mockMvc.perform(get("/accounts/monthly-operations").param("month", "2026-12"))
+        mockMvc.perform(get("/accounts/monthly-operations").param("month", "2026-12").with(ADVISOR))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].accountId").value("acc-1"))
@@ -79,7 +84,7 @@ class MonthlyOperationsTests {
 
     @Test
     void rejectsInvalidMonthFormatWithBadRequest() throws Exception {
-        mockMvc.perform(get("/accounts/monthly-operations").param("month", "2026-13"))
+        mockMvc.perform(get("/accounts/monthly-operations").param("month", "2026-13").with(ADVISOR))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Mois invalide, format attendu : AAAA-MM"));
     }

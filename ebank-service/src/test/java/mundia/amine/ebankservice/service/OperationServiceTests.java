@@ -29,6 +29,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class OperationServiceTests {
 
+    /** Jeton de test d'un conseiller (partie 4 : toutes les API exigent un jeton Keycloak). */
+    private static final org.springframework.test.web.servlet.request.RequestPostProcessor ADVISOR =
+            org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                    .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CONSEILLER"));
+
     @Autowired OperationService operationService;
     @Autowired BankAccountRepository bankAccountRepository;
     @Autowired MockMvc mockMvc;
@@ -47,7 +52,7 @@ class OperationServiceTests {
     private void post(String json, int expectedStatus) throws Exception {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/accounts/{id}/operations", accountId)
-                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                        .contentType(MediaType.APPLICATION_JSON).content(json).with(ADVISOR))
                 .andExpect(status().is(expectedStatus));
     }
 
@@ -76,7 +81,7 @@ class OperationServiceTests {
 
     @Test
     void unknownAccountReturns404() throws Exception {
-        mockMvc.perform(get("/accounts/inconnu/operations")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/accounts/inconnu/operations").with(ADVISOR)).andExpect(status().isNotFound());
     }
 
     @Test

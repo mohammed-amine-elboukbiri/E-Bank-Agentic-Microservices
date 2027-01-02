@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="880" viewBox="0 0 1280 880" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#37474f"/>
+    </marker>
+    <style>
+      .box{stroke-width:1.5}
+      .t{font-size:15px;font-weight:600;fill:#1a1a1a}
+      .s{font-size:12.5px;fill:#455a64}
+      .l{font-size:12.5px;fill:#263238}
+      .line{stroke:#37474f;stroke-width:1.6;fill:none}
+      .dash{stroke:#78909c;stroke-width:1.4;fill:none;stroke-dasharray:6 4}
+    </style>
+  </defs>
+  <rect width="1280" height="880" fill="#ffffff"/>
+  <text x="40" y="42" font-size="22" font-weight="700" fill="#1a1a1a">E-Bank : architecture microservices sécurisée</text>
+  <text x="40" y="66" class="s">Partie 4 : Keycloak, sécurité de tous les services, Config Service et docker-compose (MOUAOUIYA Marouane)</text>
+
+  <g transform="translate(0,50)">
+    <!-- Utilisateurs -->
+    <rect class="box" x="40" y="90" width="200" height="74" rx="10" fill="#e3f2fd" stroke="#1e88e5"/>
+    <text x="140" y="120" text-anchor="middle" class="t">Application Angular</text>
+    <text x="140" y="142" text-anchor="middle" class="s">:4200 · keycloak-js</text>
+
+    <rect class="box" x="40" y="560" width="200" height="74" rx="10" fill="#e3f2fd" stroke="#1e88e5"/>
+    <text x="140" y="592" text-anchor="middle" class="t">Telegram / Discord</text>
+    <text x="140" y="614" text-anchor="middle" class="s">clients du chatbot</text>
+
+    <!-- Keycloak -->
+    <rect class="box" x="330" y="30" width="240" height="100" rx="10" fill="#fff3e0" stroke="#fb8c00"/>
+    <text x="450" y="60" text-anchor="middle" class="t">Keycloak :8080</text>
+    <text x="450" y="82" text-anchor="middle" class="s">royaume ebank-realm</text>
+    <text x="450" y="102" text-anchor="middle" class="s">rôles CLIENT · CONSEILLER · BOT</text>
+    <text x="450" y="120" text-anchor="middle" class="s">émet les jetons JWT signés</text>
+
+    <!-- Gateway -->
+    <rect class="box" x="330" y="240" width="240" height="84" rx="10" fill="#e8eaf6" stroke="#3949ab"/>
+    <text x="450" y="272" text-anchor="middle" class="t">API Gateway :9999</text>
+    <text x="450" y="294" text-anchor="middle" class="s">1er contrôle du JWT · CORS</text>
+    <text x="450" y="312" text-anchor="middle" class="s">routes découvertes dans Eureka</text>
+
+    <!-- Bot -->
+    <rect class="box" x="330" y="560" width="240" height="84" rx="10" fill="#f3e5f5" stroke="#8e24aa"/>
+    <text x="450" y="592" text-anchor="middle" class="t">ebank-bot :8088</text>
+    <text x="450" y="614" text-anchor="middle" class="s">agent IA · client MCP</text>
+    <text x="450" y="632" text-anchor="middle" class="s">compte de service (rôle BOT)</text>
+
+    <!-- Groupe des microservices -->
+    <rect x="660" y="160" width="330" height="490" rx="14" fill="#f1f8e9" stroke="#7cb342" stroke-width="1.5" stroke-dasharray="8 5"/>
+    <text x="825" y="186" text-anchor="middle" class="t">Microservices métier</text>
+    <text x="825" y="204" text-anchor="middle" class="s">resource servers OAuth2 : chacun vérifie le JWT</text>
+
+    <g class="box" fill="#ffffff" stroke="#7cb342">
+      <rect x="680" y="220" width="290" height="62" rx="8"/>
+      <rect x="680" y="296" width="290" height="62" rx="8"/>
+      <rect x="680" y="372" width="290" height="62" rx="8"/>
+      <rect x="680" y="448" width="290" height="62" rx="8"/>
+      <rect x="680" y="524" width="290" height="62" rx="8"/>
+    </g>
+    <text x="825" y="246" text-anchor="middle" class="t">customer-service :8086</text>
+    <text x="825" y="267" text-anchor="middle" class="s">clients · outils MCP</text>
+    <text x="825" y="322" text-anchor="middle" class="t">ebank-service :8087</text>
+    <text x="825" y="343" text-anchor="middle" class="s">comptes et opérations · outils MCP</text>
+    <text x="825" y="398" text-anchor="middle" class="t">analytics-service :8089</text>
+    <text x="825" y="419" text-anchor="middle" class="s">statistiques Kafka Streams (conseiller)</text>
+    <text x="825" y="474" text-anchor="middle" class="t">credit-service :8090</text>
+    <text x="825" y="495" text-anchor="middle" class="s">demandes de crédit · outils MCP</text>
+    <text x="825" y="550" text-anchor="middle" class="t">releves-service :8091</text>
+    <text x="825" y="571" text-anchor="middle" class="s">relevés Spring Batch · PDF</text>
+    <text x="825" y="612" text-anchor="middle" class="s">OpenFeign : le jeton de l'utilisateur est relayé</text>
+    <text x="825" y="630" text-anchor="middle" class="s">chaque service a sa base H2</text>
+
+    <!-- Kafka -->
+    <rect class="box" x="1060" y="300" width="180" height="74" rx="10" fill="#eceff1" stroke="#455a64"/>
+    <text x="1150" y="330" text-anchor="middle" class="t">Apache Kafka :9092</text>
+    <text x="1150" y="352" text-anchor="middle" class="s">topic ebank.operations</text>
+
+    <!-- Infrastructure -->
+    <rect class="box" x="660" y="700" width="200" height="74" rx="10" fill="#eceff1" stroke="#455a64"/>
+    <text x="760" y="730" text-anchor="middle" class="t">config-service :8888</text>
+    <text x="760" y="752" text-anchor="middle" class="s">Spring Cloud Config · config-repo</text>
+    <rect class="box" x="890" y="700" width="200" height="74" rx="10" fill="#eceff1" stroke="#455a64"/>
+    <text x="990" y="730" text-anchor="middle" class="t">discovery-service :8761</text>
+    <text x="990" y="752" text-anchor="middle" class="s">annuaire Eureka</text>
+
+    <!-- Fleches -->
+    <path class="line" d="M240,108 L330,78" marker-end="url(#a)"/>
+    <text x="40" y="76" class="l">① connexion OIDC (code + PKCE)</text>
+
+    <path class="line" d="M240,150 L330,270" marker-end="url(#a)"/>
+    <text x="60" y="190" class="l">② REST + Bearer JWT</text>
+
+    <path class="line" d="M570,282 L660,282" marker-end="url(#a)"/>
+    <text x="578" y="272" class="l">③ routage</text>
+
+    <path class="dash" d="M570,80 L740,80 L740,160" marker-end="url(#a)"/>
+    <text x="590" y="72" class="l">clés publiques (JWKS)</text>
+
+    <path class="line" d="M240,597 L330,600" marker-end="url(#a)"/>
+
+    <path class="dash" d="M570,575 L605,575 L605,112 L570,112" marker-end="url(#a)"/>
+    <text x="622" y="470" class="l" transform="rotate(-90 622 470)">client credentials : jeton BOT</text>
+
+    <path class="line" d="M570,602 L660,602" marker-end="url(#a)"/>
+    <text x="578" y="592" class="l">MCP</text>
+    <text x="578" y="624" class="l">rôle BOT</text>
+
+    <path class="line" d="M970,320 L1060,330" marker-end="url(#a)"/>
+    <text x="992" y="308" class="l">événements</text>
+    <path class="line" d="M1060,356 L970,396" marker-end="url(#a)"/>
+
+    <path class="dash" d="M760,650 L760,700" marker-end="url(#a)"/>
+    <path class="dash" d="M940,650 L940,700" marker-end="url(#a)"/>
+    <text x="1100" y="728" class="l">configuration et annuaire</text>
+    <text x="1100" y="746" class="l">pour tous les services,</text>
+    <text x="1100" y="764" class="l">Gateway et bot compris</text>
+  </g>
+
+  <!-- Legende -->
+  <g transform="translate(40,840)">
+    <path class="line" d="M0,0 L40,0" marker-end="url(#a)"/><text x="50" y="4" class="s">requête</text>
+    <path class="dash" d="M130,0 L170,0" marker-end="url(#a)"/><text x="180" y="4" class="s">clés, configuration, annuaire</text>
+    <text x="420" y="4" class="s">Tout se lance avec docker compose up (13 conteneurs)</text>
+  </g>
+</svg>

@@ -81,7 +81,7 @@ class RelevesServiceTests {
     void batchComputesAccurateTotalsAndRerunCreatesNoDuplicates() throws Exception {
         // First run
         mockMvc.perform(post("/statements/generate").param("month", "2026-12")
-                        .header("X-Demo-Role", "CONSEILLER"))
+                        .with(TestJwt.advisor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.month").value("2026-12"))
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
@@ -123,7 +123,7 @@ class RelevesServiceTests {
         ));
 
         mockMvc.perform(post("/statements/generate").param("month", "2026-12")
-                        .header("X-Demo-Role", "CONSEILLER"))
+                        .with(TestJwt.advisor()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.statementsCount").value(2));
@@ -139,7 +139,7 @@ class RelevesServiceTests {
     @Test
     void enforcesServerSideAccessControlAndServesValidPdf() throws Exception {
         mockMvc.perform(post("/statements/generate").param("month", "2026-12")
-                        .header("X-Demo-Role", "CONSEILLER"))
+                        .with(TestJwt.advisor()))
                 .andExpect(status().isOk());
 
         Long client1StatementId = statements.findByAccountIdAndStatementMonth("acc-client-1", "2026-12")
@@ -151,32 +151,27 @@ class RelevesServiceTests {
 
         // Client cannot launch batch job -> 403
         mockMvc.perform(post("/statements/generate").param("month", "2026-12")
-                        .header("X-Demo-Role", "CLIENT")
-                        .header("X-Demo-Customer-Id", "1"))
+                        .with(TestJwt.client(1L)))
                 .andExpect(status().isForbidden());
 
         // Client 1 only sees their own statement
         mockMvc.perform(get("/statements")
-                        .header("X-Demo-Role", "CLIENT")
-                        .header("X-Demo-Customer-Id", "1"))
+                        .with(TestJwt.client(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].accountId").value("acc-client-1"));
 
         // Client 2 cannot view or download Client 1's statement -> 403
         mockMvc.perform(get("/statements/" + client1StatementId)
-                        .header("X-Demo-Role", "CLIENT")
-                        .header("X-Demo-Customer-Id", "2"))
+                        .with(TestJwt.client(2L)))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/statements/" + client1StatementId + "/pdf")
-                        .header("X-Demo-Role", "CLIENT")
-                        .header("X-Demo-Customer-Id", "2"))
+                        .with(TestJwt.client(2L)))
                 .andExpect(status().isForbidden());
 
         // Client 1 downloads valid PDF
         MvcResult pdfResult = mockMvc.perform(get("/statements/" + client1StatementId + "/pdf")
-                        .header("X-Demo-Role", "CLIENT")
-                        .header("X-Demo-Customer-Id", "1"))
+                        .with(TestJwt.client(1L)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"))
                 .andReturn();
@@ -185,7 +180,7 @@ class RelevesServiceTests {
 
         // Invalid month -> 400
         mockMvc.perform(post("/statements/generate").param("month", "bad-month")
-                        .header("X-Demo-Role", "CONSEILLER"))
+                        .with(TestJwt.advisor()))
                 .andExpect(status().isBadRequest());
     }
 }

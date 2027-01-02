@@ -2,26 +2,27 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Statements } from './statements';
-import { demoUserInterceptor } from '../interceptors/demo-user-interceptor';
-import { DEMO_USERS, Session } from '../services/session';
+import { authInterceptor } from '../interceptors/auth-interceptor';
+import { Session } from '../services/session';
+import { fakeSession, TEST_ADVISOR } from '../services/session.testing';
 
 describe('Statements', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [Statements],
-      providers: [provideHttpClient(withInterceptors([demoUserInterceptor])), provideHttpClientTesting()],
+      providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+        {provide: Session, useValue: fakeSession()}],
     });
   });
 
-  it('loads client statements with demo headers and downloads pdf', () => {
+  it('loads client statements with the Keycloak token and downloads pdf', () => {
     const fixture = TestBed.createComponent(Statements);
     const http = TestBed.inject(HttpTestingController);
     const page: HTMLElement = fixture.nativeElement;
 
     fixture.detectChanges();
     const listReq = http.expectOne(req => req.url.endsWith('/RELEVES-SERVICE/statements'));
-    expect(listReq.request.headers.get('X-Demo-Role')).toBe('CLIENT');
-    expect(listReq.request.headers.get('X-Demo-Customer-Id')).toBe('1');
+    expect(listReq.request.headers.get('Authorization')).toBe('Bearer test-token');
 
     listReq.flush([{
       id: 42,
@@ -48,7 +49,7 @@ describe('Statements', () => {
 
   it('allows advisor to trigger monthly batch generation', () => {
     const session = TestBed.inject(Session);
-    session.user.set(DEMO_USERS[3]); // Conseiller
+    session.user.set(TEST_ADVISOR);
 
     const fixture = TestBed.createComponent(Statements);
     const http = TestBed.inject(HttpTestingController);
@@ -56,7 +57,7 @@ describe('Statements', () => {
 
     fixture.detectChanges();
     const initial = http.expectOne(req => req.method === 'GET' && req.url.endsWith('/RELEVES-SERVICE/statements'));
-    expect(initial.request.headers.get('X-Demo-Role')).toBe('CONSEILLER');
+    expect(initial.request.headers.get('Authorization')).toBe('Bearer test-token');
     initial.flush([]);
     fixture.detectChanges();
 
