@@ -1,3 +1,30 @@
+# ==========================================================================
+# E-Bank : toute l'architecture avec une seule commande
+#   1. Construire les jars : build-all.cmd (Windows) ou ./build-all.sh
+#   2. docker compose up -d --build
+#   3. Ouvrir http://localhost:4200 (comptes dans le README, partie 4)
+# Lancer seulement Kafka et Keycloak (microservices dans IntelliJ) :
+#   docker compose up -d kafka keycloak
+# ==========================================================================
+name: ebank
+
+x-spring-service: &spring-service
+  restart: unless-stopped
+  environment: &spring-env
+    CONFIG_SERVICE_URL: http://config-service:8888
+    DISCOVERY_SERVICE_URL: http://discovery-service:8761/eureka
+    # Le navigateur obtient ses jetons sur localhost:8080 : c'est l'emetteur attendu.
+    # Les cles publiques sont lues directement sur le conteneur keycloak.
+    KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/ebank-realm
+    KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/ebank-realm/protocol/openid-connect/certs
+    KAFKA_SERVERS: kafka:29092
+    EBANK_DATA_DIR: /data
+  depends_on: &spring-depends
+    config-service:
+      condition: service_healthy
+  volumes:
+    - ebank-data:/data
+
 services:
   kafka:
     image: apache/kafka:4.1.1
@@ -27,5 +54,196 @@ services:
       timeout: 10s
       retries: 12
 
+  keycloak:
+    image: keycloak/keycloak:26.8.4
+    container_name: ebank-keycloak
+    # Le royaume ebank-realm (roles, clients, comptes de demonstration) est importe au premier demarrage
+    command: start-dev --import-realm
+    ports:
+      - "8080:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/ebank-realm.json:/opt/keycloak/data/import/ebank-realm-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  discovery-service:
+    build: ./discovery-service
+    container_name: ebank-discovery-service
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8761/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  config-service:
+    build: ./config-service
+    container_name: ebank-config-service
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+    environment:
+      DISCOVERY_SERVICE_URL: http://discovery-service:8761/eureka
+      EUREKA_INSTANCE_HOSTNAME: config-service
+      # Le dossier config-repo du projet est monte : une modification est prise en compte sans recompiler
+      CONFIG_REPO_LOCATION: file:/config-repo/
+    volumes:
+      - ./config-repo:/config-repo:ro
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8888/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  customer-service:
+    <<: *spring-service
+    build: ./customer-service
+    container_name: ebank-customer-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: customer-service
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8086/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  ebank-service:
+    <<: *spring-service
+    build: ./ebank-service
+    container_name: ebank-ebank-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: ebank-service
+    depends_on:
+      <<: *spring-depends
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8087/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  analytics-service:
+    <<: *spring-service
+    build: ./analytics-service
+    container_name: ebank-analytics-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: analytics-service
+    depends_on:
+      <<: *spring-depends
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8089/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  credit-service:
+    <<: *spring-service
+    build: ./credit-service
+    container_name: ebank-credit-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: credit-service
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8090/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  releves-service:
+    <<: *spring-service
+    build: ./releves-service
+    container_name: ebank-releves-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: releves-service
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8091/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  ebank-bot:
+    <<: *spring-service
+    build: ./ebank-bot
+    container_name: ebank-bot
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: ebank-bot
+      CUSTOMER_SERVICE_URL: http://customer-service:8086
+      EBANK_SERVICE_URL: http://ebank-service:8087
+      CREDIT_SERVICE_URL: http://credit-service:8090
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/ebank-realm/protocol/openid-connect/token
+      # Secrets lus dans le fichier .env (jamais commite) : voir .env.example
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-EBankMundiapolisBot}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
+      # Discord desactive par defaut (la bibliotheque refuse de demarrer sans jeton).
+      # Pour l'activer : DISCORD_TOKEN dans .env et DISCORD_EXCLUDE= (vide) dans .env
+      SPRING_AUTOCONFIGURE_EXCLUDE: ${DISCORD_EXCLUDE-com.zgamelogic.discord.components.DiscordBot,com.zgamelogic.discord.components.DiscordListener,com.zgamelogic.discord.components.DiscordDispatcher,com.zgamelogic.discord.services.IronWood}
+      EBANK_BOT_CLIENT_SECRET: ${EBANK_BOT_CLIENT_SECRET:-ebank-bot-secret-a-changer}
+    depends_on:
+      <<: *spring-depends
+      keycloak:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
+      ebank-service:
+        condition: service_healthy
+      credit-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8088/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  gateway-service:
+    <<: *spring-service
+    build: ./gateway-service
+    container_name: ebank-gateway-service
+    ports:
+      - "9999:9999"
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: gateway-service
+      CORS_ALLOWED_ORIGINS: http://localhost:4200
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9999/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  angular-front:
+    build: ./angular-front
+    container_name: ebank-angular-front
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      - gateway-service
+
 volumes:
   kafka-data:
+  ebank-data:

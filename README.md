@@ -19,7 +19,7 @@ demandes de crédit depuis Angular ou Telegram, et chatbot relié aux services p
 | [1](#partie-1) | Mohammed Amine EL BOUKBIRI | Opérations de débit et de crédit, Kafka, service d'analyse et son tableau de bord | Terminée |
 | [2](#partie-2) | Oussama BOUSTANE | Service de crédit, outils MCP, écrans client et conseiller, tableau de bord des demandes | Terminée |
 | [3](#partie-3) | Abdelmoghit EL AZZOUZI | Dépôt et suivi via Telegram, relevés mensuels avec Spring Batch | Terminée |
-| 4 | Marouane MOUAOUIYA | Keycloak, sécurité des services, Config Service, `docker-compose` complet, schéma d'architecture | À venir |
+| [4](#partie-4) | Marouane MOUAOUIYA | Keycloak, sécurité des services, Config Service, `docker-compose` complet, schéma d'architecture | Terminée |
 
 ---
 
@@ -606,3 +606,238 @@ La base de `releves-service` est stockée dans `~/.ebank/releves-db`.
 (cd ebank-bot && ./mvnw test)
 (cd angular-front && npm test -- --watch=false && npm run build)
 ```
+
+---
+
+<a id="partie-4"></a>
+
+# E-Bank — Partie 4 : Sécurité Keycloak, Config Service et déploiement Docker
+
+**Réalisé par :** Marouane MOUAOUIYA
+
+**Branche :** `Marouane_Branch`
+
+## Présentation
+
+Cette partie sécurise toute l'application avec **Keycloak** et termine l'architecture :
+
+- les utilisateurs se connectent à Angular avec Keycloak (OpenID Connect, code d'autorisation + PKCE) ;
+- chaque requête porte un **jeton JWT signé** ; la Gateway puis chaque microservice le vérifient ;
+- l'identité provisoire par en-têtes `X-Demo-*` des parties 2 et 3 est **supprimée** : le rôle et le numéro client
+  viennent du jeton, qui ne peut pas être falsifié ;
+- le bot obtient son propre jeton (rôle `BOT`), seul autorisé à appeler les outils MCP ;
+- la configuration de tous les services est centralisée dans un **Config Service** ;
+- un `docker-compose.yml` complet lance les 13 conteneurs du projet.
+
+## Travail réalisé
+
+- [x] Royaume Keycloak `ebank-realm` importé automatiquement : rôles, clients, comptes de démonstration.
+- [x] Connexion Angular avec `keycloak-js` (PKCE), jeton ajouté et renouvelé par un intercepteur, bouton Déconnexion.
+- [x] Gateway en *resource server* réactif : 401 sans jeton valide, CORS géré au même endroit.
+- [x] Les 6 microservices métier et le bot en *resource servers* : rôles lus dans `realm_access.roles`.
+- [x] Droits par rôle et par propriétaire : un client ne voit que ses comptes, opérations, crédits et relevés.
+- [x] `HeaderCurrentUserProvider` remplacé par `JwtCurrentUserProvider` dans `credit-service` et `releves-service`.
+- [x] Jeton relayé dans les appels OpenFeign entre services.
+- [x] Endpoints `/mcp` réservés au rôle `BOT` ; le bot utilise le flux *client credentials*.
+- [x] Mémoire du chat web séparée par utilisateur connecté.
+- [x] Nouveau microservice `config-service` (Spring Cloud Config, port `8888`) et dossier `config-repo`.
+- [x] `docker-compose.yml` complet, un `Dockerfile` par service, scripts `build-all.cmd` et `build-all.sh`.
+- [x] Schéma d'architecture, tests de sécurité automatisés et vérification de bout en bout dans Docker.
+
+## Architecture
+
+<p align="center">
+  <img width="100%" alt="Architecture E-Bank" src="docs/images/architecture-e-bank.png" />
+</p>
+
+Le schéma existe aussi en SVG : `docs/images/architecture-e-bank.svg`.
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant A as Angular
+    participant K as Keycloak
+    participant G as API Gateway
+    participant S as Microservice
+
+    U->>A: Ouvre http://localhost:4200
+    A->>K: Redirection vers la page de connexion (code + PKCE)
+    U->>K: Identifiant et mot de passe
+    K-->>A: Code, puis jeton JWT (rôles, customerId)
+    A->>G: GET /EBANK-SERVICE/accounts + Authorization: Bearer JWT
+    G->>G: Vérifie la signature et l'émetteur (sinon 401)
+    G->>S: Transmet la requête avec le jeton
+    S->>S: Vérifie à nouveau le jeton et le rôle (sinon 401 ou 403)
+    S-->>A: Seulement les données autorisées
+```
+
+| Composant | Port | Rôle dans cette partie |
+|---|:---:|---|
+| Keycloak | `8080` | Connexion, rôles, émission des jetons |
+| Config Service | `8888` | Configuration centralisée de tous les services |
+| Discovery Service | `8761` | Annuaire Eureka |
+| API Gateway | `9999` | Premier contrôle du jeton, CORS |
+| Microservices | `8086` à `8091` | Vérifient le jeton et appliquent les droits |
+| Angular | `4200` | Connexion Keycloak et envoi du jeton |
+
+## Keycloak
+
+Le royaume est décrit dans `keycloak/ebank-realm.json` et importé au démarrage du conteneur Keycloak.
+
+| Élément | Valeur |
+|---|---|
+| Royaume | `ebank-realm` |
+| Rôles | `CLIENT`, `CONSEILLER`, `BOT` |
+| Client `ebank-front` | Public, code d'autorisation + PKCE, redirection vers `http://localhost:4200/*` |
+| Client `ebank-bot` | Confidentiel, compte de service avec le rôle `BOT` |
+| Revendication `customerId` | Attribut utilisateur ajouté au jeton par un *mapper* |
+| Console d'administration | `http://localhost:8080`, compte `admin` / `admin` |
+
+### Comptes de démonstration
+
+Mot de passe de tous les comptes : `1234`.
+
+| Identifiant | Rôle | `customerId` | Nom |
+|---|---|:---:|---|
+| `client1` | Client | `1` | Amine |
+| `client2` | Client | `2` | Adam |
+| `client3` | Client | `3` | Ilyass |
+| `conseiller` | Conseiller | — | Conseiller E-Bank |
+
+Ces comptes et le secret du client `ebank-bot` servent uniquement à la démonstration : ils sont à changer avant
+toute mise en ligne.
+
+## Règles d'accès
+
+| Service | Client | Conseiller | Bot (`BOT`) |
+|---|---|---|---|
+| `customer-service` | Sa propre fiche | Tous les clients | Lecture + MCP |
+| `ebank-service` | Ses comptes et leurs opérations | Tous les comptes | Lecture + MCP |
+| `analytics-service` | — | Statistiques | — |
+| `credit-service` | Ses demandes | Toutes, décision, tableau de bord | MCP |
+| `releves-service` | Ses relevés | Tous, génération du batch | — |
+| `ebank-bot` (chat web) | Oui | Oui | — |
+
+Sans jeton valide, la réponse est `401` ; avec un jeton sans le bon rôle ou pour les données d'un autre client, `403`.
+Dans Angular, le tableau de bord des opérations n'apparaît plus que pour le conseiller.
+
+### Dans le code
+
+- `security/SecurityConfig` dans chaque service : règles par URL et *resource server* JWT.
+- `security/KeycloakRoleConverter` : transforme `realm_access.roles` en `ROLE_CLIENT`, `ROLE_CONSEILLER`, `ROLE_BOT`.
+- `security/JwtCurrentUserProvider` (crédit et relevés) : même contrat `CurrentUserProvider` qu'avant, lu dans le jeton.
+- `security/AuthenticatedUser` (clients et comptes) : contrôle du propriétaire avec `customerId`.
+- `security/FeignTokenRelayConfig` : ajoute le jeton de l'utilisateur aux appels OpenFeign.
+- `ebank-bot` : `KeycloakServiceToken` (client credentials) et `McpAuthorizationConfig` (jeton sur chaque appel MCP).
+- Angular : `services/session.ts`, `interceptors/auth-interceptor.ts`, `keycloak.config.ts` et `main.ts`.
+
+## Config Service
+
+`config-service` sert les fichiers du dossier `config-repo`, à la racine du projet :
+
+| Fichier | Contenu |
+|---|---|
+| `application.properties` | Commun : Eureka, Keycloak (`issuer-uri`, `jwk-set-uri`), Actuator |
+| `<nom-du-service>.properties` | Propre à chaque service : base H2, Kafka, MCP, secrets du bot |
+
+Chaque service ne garde localement que son nom, son port et l'adresse du Config Service :
+
+```properties
+spring.config.import=optional:configserver:${CONFIG_SERVICE_URL:http://localhost:8888}
+spring.cloud.config.fail-fast=true
+```
+
+Toutes les valeurs s'écrivent `${VARIABLE:valeur-par-défaut}` : la même configuration sert dans IntelliJ et dans
+Docker, où `docker-compose.yml` donne les adresses internes. Pour vérifier ce qu'un service reçoit :
+`http://localhost:8888/credit-service/default`.
+
+## Lancement
+
+**Prérequis :** Java 21, Docker Desktop, et Node.js pour lancer Angular hors de Docker.
+
+### Tout dans Docker
+
+```bash
+build-all.cmd                      # Windows (ou ./build-all.sh) : construit les 9 jars
+docker compose up -d --build       # Kafka, Keycloak, 9 services Spring, Angular
+```
+
+Ouvrir `http://localhost:4200`, puis se connecter avec un compte de démonstration. Eureka est sur
+`http://localhost:8761`.
+
+Pour le bot, copier `.env.example` en `.env` et remplir `OPENAI_API_KEY`, et les jetons Telegram ou Discord si besoin.
+Le fichier `.env` n'est jamais commité.
+
+### Microservices dans IntelliJ
+
+```bash
+docker compose up -d kafka keycloak
+```
+
+Puis démarrer, dans cet ordre : `discovery-service`, `config-service`, `customer-service`, `ebank-service`,
+`analytics-service`, `credit-service`, `releves-service`, `gateway-service`, `ebank-bot`, et enfin Angular avec
+`npm start`. Un service démarré avant `config-service` s'arrête aussitôt avec un message clair.
+
+## Ce qui change pour les parties 1 à 3
+
+- Il faut démarrer Keycloak et `config-service` avant les autres services.
+- Pour ne lancer que l'infrastructure depuis Docker : `docker compose up -d kafka keycloak`.
+- Le menu déroulant « Client 1, 2, 3, Conseiller » est remplacé par la vraie connexion Keycloak.
+- Les en-têtes `X-Demo-Role` et `X-Demo-Customer-Id` ne donnent plus aucun accès.
+- Les propriétés des services sont maintenant dans `config-repo`.
+
+## Captures d'écran
+
+<table>
+  <tr>
+    <th width="50%">Connexion Keycloak</th>
+    <th width="50%">Client 1 : uniquement ses 5 comptes</th>
+  </tr>
+  <tr>
+    <td><img width="100%" alt="Connexion Keycloak" src="docs/images/keycloak-connexion.jpg" /></td>
+    <td><img width="100%" alt="Comptes du client 1" src="docs/images/keycloak-client-comptes.jpg" /></td>
+  </tr>
+  <tr>
+    <th colspan="2">Conseiller : menus réservés et tableau de bord</th>
+  </tr>
+  <tr>
+    <td colspan="2"><img width="100%" alt="Tableau de bord du conseiller" src="docs/images/keycloak-conseiller-dashboard.jpg" /></td>
+  </tr>
+</table>
+
+## Scénarios à tester
+
+1. **Connexion** — Ouvrir `http://localhost:4200` : la page Keycloak s'affiche. Se connecter en `client1`.
+2. **Données du client** — `client1` ne voit que ses 5 comptes, ses crédits et ses relevés.
+3. **Conseiller** — Se déconnecter, se connecter en `conseiller` : les 15 comptes, les demandes et le tableau de bord.
+4. **Sans jeton** — `curl http://localhost:9999/EBANK-SERVICE/accounts` répond `401`.
+5. **En-tête falsifié** — `curl -H "X-Demo-Role: CONSEILLER" http://localhost:9999/CREDIT-SERVICE/credit-requests` répond `401`.
+6. **Compte d'un autre client** — Avec le jeton de `client2`, lire les opérations d'un compte de `client1` : `403`.
+7. **MCP** — Un jeton utilisateur sur `/mcp` reçoit `403` ; le jeton du bot est accepté.
+
+Pour obtenir un jeton en ligne de commande (client `ebank-front`, réservé aux tests) :
+
+```bash
+curl -d grant_type=password -d client_id=ebank-front -d username=client1 -d password=1234 \
+  http://localhost:8080/realms/ebank-realm/protocol/openid-connect/token
+```
+
+### Tests automatisés
+
+```bash
+(cd config-service && ./mvnw test)
+(cd customer-service && ./mvnw test)
+(cd ebank-service && ./mvnw test)      # dont AccountAccessTests : droits client / conseiller
+(cd credit-service && ./mvnw test)
+(cd releves-service && ./mvnw test)
+(cd ebank-bot && ./mvnw test)
+(cd gateway-service && ./mvnw test)
+(cd angular-front && npm test -- --watch=false)
+```
+
+Les tests fabriquent leurs jetons avec `spring-security-test` et lisent la configuration dans `config-repo` :
+ils n'ont besoin ni de Keycloak ni du Config Service.
+
+---
+
+*Partie 4 réalisée par MOUAOUIYA Marouane*

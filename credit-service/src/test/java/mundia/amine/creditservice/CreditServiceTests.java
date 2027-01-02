@@ -52,8 +52,8 @@ class CreditServiceTests {
 
     private ResultActions call(MockHttpServletRequestBuilder request, String role, Long customerId, String json)
             throws Exception {
-        if (role != null) request.header("X-Demo-Role", role);
-        if (customerId != null) request.header("X-Demo-Customer-Id", customerId);
+        if ("CONSEILLER".equals(role)) request.with(TestJwt.advisor());
+        if ("CLIENT".equals(role)) request.with(TestJwt.client(customerId));
         if (json != null) request.contentType(MediaType.APPLICATION_JSON).content(json);
         return mockMvc.perform(request);
     }
@@ -92,7 +92,10 @@ class CreditServiceTests {
         String decision = "{\"accepted\":true,\"reason\":\"ok\"}";
 
         call(get("/credit-requests"), null, null, null).andExpect(status().isUnauthorized());
-        call(get("/credit-requests"), "CLIENT", null, null).andExpect(status().isUnauthorized());
+        // Jeton valide mais compte client sans numero client dans Keycloak
+        call(get("/credit-requests"), "CLIENT", null, null).andExpect(status().isForbidden());
+        // Partie 4 : les anciens en-tetes de demonstration ne donnent plus aucun acces
+        mockMvc.perform(get("/credit-requests").header("X-Demo-Role", "CONSEILLER")).andExpect(status().isUnauthorized());
         call(get("/credit-requests/" + reference), "CLIENT", 1L, null).andExpect(status().isOk());
         call(get("/credit-requests/" + reference), "CLIENT", 2L, null).andExpect(status().isForbidden());
         call(get("/credit-requests"), "CLIENT", 2L, null).andExpect(jsonPath("$.length()").value(0));

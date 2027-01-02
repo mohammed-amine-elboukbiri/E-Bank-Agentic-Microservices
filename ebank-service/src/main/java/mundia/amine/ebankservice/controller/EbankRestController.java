@@ -2,6 +2,7 @@ package mundia.amine.ebankservice.controller;
 
 import mundia.amine.ebankservice.dto.AccountMonthlyOperations;
 import mundia.amine.ebankservice.entities.BankAccount;
+import mundia.amine.ebankservice.security.AuthenticatedUser;
 import mundia.amine.ebankservice.service.EbankService;
 import mundia.amine.ebankservice.service.OperationService;
 import org.springframework.web.bind.annotation.*;
@@ -22,11 +23,14 @@ public class EbankRestController {
 
     @GetMapping("/accounts")
     public List<BankAccount> getAllBankAccounts() {
+        // Un client ne voit que ses comptes ; le conseiller voit tous les comptes
+        if (AuthenticatedUser.isClientOnly()) return ebankService.getBankAccountsByCustomer(AuthenticatedUser.customerId());
         return ebankService.getAllBankAccounts();
     }
 
     @GetMapping("/accounts/customer/{customerId}")
     public List<BankAccount> getBankAccountsByCustomer(@PathVariable Long customerId) {
+        AuthenticatedUser.checkCustomer(customerId);
         return ebankService.getBankAccountsByCustomer(customerId);
     }
 
@@ -41,7 +45,9 @@ public class EbankRestController {
 
     @GetMapping("/accounts/{id}")
     public BankAccount findBankAccountById(@PathVariable String id) {
-        return ebankService.findBankAccountById(id);
+        BankAccount account = ebankService.findBankAccountById(id);
+        AuthenticatedUser.checkCustomer(account.getCustomerId());
+        return account;
     }
 
     @PostMapping("/accounts")

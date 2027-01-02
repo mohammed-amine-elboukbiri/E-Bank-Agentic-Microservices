@@ -1,6 +1,7 @@
 package mundia.amine.customerservice.controllers;
 
 import mundia.amine.customerservice.entities.Customer;
+import mundia.amine.customerservice.security.AuthenticatedUser;
 import mundia.amine.customerservice.service.CustomerService;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,6 +22,8 @@ public class CustomerRestController {
 
     @GetMapping("/customers/{id}")
     public Customer findCustomerById(@PathVariable Long id) {
+        // Un client ne peut lire que sa propre fiche
+        AuthenticatedUser.checkCustomer(id);
         return customerService.findCustomerById(id);
     }
 

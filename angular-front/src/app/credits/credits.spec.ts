@@ -2,14 +2,17 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Credits } from './credits';
-import { demoUserInterceptor } from '../interceptors/demo-user-interceptor';
+import { authInterceptor } from '../interceptors/auth-interceptor';
+import { Session } from '../services/session';
+import { fakeSession } from '../services/session.testing';
 
 describe('Credits', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
       imports: [Credits],
-      providers: [provideHttpClient(withInterceptors([demoUserInterceptor])), provideHttpClientTesting()],
+      providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+        {provide: Session, useValue: fakeSession()}],
     });
   });
 
@@ -34,7 +37,7 @@ describe('Credits', () => {
     fixture.detectChanges();
     await render();
     const list = http.expectOne((req) => req.url.endsWith('/credit-requests'));
-    expect(list.request.headers.get('X-Demo-Customer-Id')).toBe('1');
+    expect(list.request.headers.get('Authorization')).toBe('Bearer test-token');
     list.flush([]);
     http.expectOne((req) => req.url.endsWith('/telegram-link')).flush({ linked: false });
     await render();
